@@ -58,7 +58,9 @@ export function PartyWizard(): JSX.Element {
             className="mt-7 cursor-pointer"
           >
             {celebrating ? 'End the spell' : hasCast ? 'Cast another spell' : 'Cast a party spell'}
-            <span aria-hidden="true">✦</span>
+            <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor" className="size-4">
+              <path d="m8 0 2 6 6 2-6 2-2 6-2-6-6-2 6-2Z" />
+            </svg>
           </Button>
           <p role="status" className="mt-4 min-h-5 text-copy-14 text-gray-900">
             {celebrating ? 'Ta-da! A masterpiece of a party.' : hasCast ? 'A little magic, beautifully framed.' : 'No RSVP required.'}
