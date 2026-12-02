@@ -1,0 +1,53 @@
+.stage {
+  position: relative;
+  overflow: hidden;
+}
+
+.portrait {
+  transform-origin: center bottom;
+}
+
+.stage[data-celebrating='true'] .portrait {
+  animation: wizard-dance 600ms ease-in-out 5;
+}
+
+.confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.confetti span {
+  position: absolute;
+  top: -16px;
+  left: var(--left);
+  width: 7px;
+  height: 12px;
+  opacity: 0;
+  animation: confetti-fall 2600ms ease-in var(--delay) both;
+}
+
+@keyframes wizard-dance {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-5deg); }
+  75% { transform: rotate(5deg); }
+}
+
+@keyframes confetti-fall {
+  0% { opacity: 0; transform: translateY(0) rotate(0); }
+  10%, 75% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(520px) rotate(var(--turn)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage[data-celebrating='true'] .portrait,
+  .confetti span {
+    animation: none;
+  }
+
+  .confetti span {
+    top: 12%;
+    opacity: 1;
+    transform: rotate(var(--turn));
+  }
+}

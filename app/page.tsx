@@ -4,6 +4,7 @@ import { Hero } from '@/components/hero';
 import { Pricing } from '@/components/pricing';
 import { About } from '@/components/about';
 import { Contact } from '@/components/contact';
+import { PartyWizard } from '@/components/party-wizard';
 import { SiteFooter } from '@/components/site-footer';
 
 export default function Page(): JSX.Element {
@@ -14,6 +15,7 @@ export default function Page(): JSX.Element {
         <Hero />
         <About />
         <Pricing />
+        <PartyWizard />
         <Contact />
       </main>
       <SiteFooter />
