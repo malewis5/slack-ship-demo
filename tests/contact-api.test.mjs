@@ -284,7 +284,7 @@ test("accepts after persistence, then enriches and saves before sending the Work
   assert.equal(fields.description, submission.message);
   assert.equal(fields.budget, submission.budget);
   assert.ok(item.entity_payload.display_order.includes("budget"));
-  assert.equal(fields.icp_fit, "92/100 · Strong fit");
+  assert.equal(fields.icp_fit, "74/100 · Possible fit");
   assert.equal(fields.company_overview, complete.research.companyDescription);
   assert.equal(fields.research_source_0, complete.research.sources[0].url);
 });
@@ -400,4 +400,39 @@ test("Slack delivery errors are caught after acceptance", async (t) => {
   assert.deepEqual(await response.json(), { ok: true });
   await assert.doesNotReject(tasks[0]);
   assert.equal(log.mock.callCount(), 1);
+});
+
+test("persists full-project evidence and posts a consultation draft with missing-detail questions", async (t) => {
+  const input = {
+    ...submission,
+    budget: "Not sure yet",
+    message: "We need design, framing and installation for our new NYC gallery.",
+  };
+  const qualified = {
+    ...complete,
+    research: researchResultSchema.parse({
+      ...complete.research,
+      purchaseIntent: "explicit",
+      projectScope: "full_project",
+      timing: null,
+      rationale: "A full framing and display project in a premium NYC gallery; budget and timing need clarification.",
+    }),
+  };
+  enrichLead.mock.mockImplementation(async () => qualified);
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => Response.json({ ok: true }));
+  assert.equal((await POST(request(input))).status, 202);
+  await tasks[0]();
+  assert.deepEqual(saveLead.mock.calls[0].arguments[0].enrichment, qualified);
+  assert.deepEqual(saveLead.mock.calls[0].arguments[0].submission, input);
+  assert.equal(fetchMock.mock.callCount(), 1, "only the internal Slack message is sent");
+  const [url, options] = fetchMock.mock.calls[0].arguments;
+  assert.equal(url, "https://slack.com/api/chat.postMessage");
+  const item = JSON.parse(options.body).metadata.entities[0];
+  const fields = Object.fromEntries(item.entity_payload.custom_fields.map(({ key, value }) => [key, value]));
+  assert.equal(fields.icp_fit, "57/100 · Possible fit");
+  assert.equal(fields.timing, "Not provided");
+  assert.match(fields.draft_reply, /end-to-end framing and display studio/);
+  assert.match(fields.draft_reply, /design consultation/);
+  assert.match(fields.draft_reply, /budget range/);
+  assert.match(fields.draft_reply, /project timeline/);
 });

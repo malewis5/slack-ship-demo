@@ -347,15 +347,17 @@ test('acks before reading KV and presents the original submission with its store
   assert.deepEqual(fields, {
     full_name: saved.submission.name, company: saved.submission.company, team_size: saved.submission.teamSize,
     budget: saved.submission.budget, status: 'New', description: saved.submission.message, source: 'Contact Us Form',
-    icp_fit: '97/100 · Strong fit', company_overview: saved.enrichment.research.companyDescription,
+    icp_fit: '74/100 · Possible fit', company_overview: saved.enrichment.research.companyDescription,
     fit_reason: saved.enrichment.research.rationale, confidence: 'high',
+    project_scope: 'unknown', timing: 'Not provided',
+    next_step: 'Clarify project fit before proposing a consultation. What is your target installation date or project timeline? Are you looking for a full framing and display project, including design, fabrication, and installation?',
     research_source_0: saved.enrichment.research.sources[0].url,
   });
   assert.deepEqual(body.metadata.entity_payload.custom_fields.find(({ key }) => key === 'budget'), {
     key: 'budget', label: 'Budget (USD)', type: 'string', value: saved.submission.budget,
   });
   assert.deepEqual(body.metadata.entity_payload.display_order, [
-    'full_name', 'company', 'budget', 'icp_fit', 'company_overview', 'fit_reason', 'confidence',
+    'full_name', 'company', 'budget', 'icp_fit', 'company_overview', 'fit_reason', 'confidence', 'project_scope', 'timing', 'next_step',
     'team_size', 'status', 'description', 'source', 'research_source_0',
   ]);
   assert.deepEqual(body.metadata.entity_payload.custom_fields.find(({ key }) => key === 'research_source_0'), {

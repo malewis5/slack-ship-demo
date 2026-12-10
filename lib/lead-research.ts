@@ -13,6 +13,9 @@ export const researchResultSchema = z.object({
   nycOffice: z.enum(['confirmed', 'outside_nyc', 'unknown']),
   premiumOffice: z.enum(['strong', 'some', 'unknown']),
   purchaseIntent: z.enum(['explicit', 'exploratory', 'none']),
+  // Optional so previously stored research remains readable; absent means unknown.
+  projectScope: z.enum(['full_project', 'single_item', 'unknown']).optional(),
+  timing: z.string().max(180).trim().min(1).nullable().optional(),
   confidence: z.enum(['high', 'medium', 'low']),
   rationale: z.string().max(300).trim().min(1),
   sources: z.array(z.object({
@@ -51,6 +54,38 @@ export function scoreLead(
     budget: budgetPoints[budget ?? 'Not sure yet'],
   };
   // Always score the available signals. Unknown factors simply earn no points.
-  const score = breakdown.nycOffice + breakdown.premiumOffice + breakdown.teamSize + breakdown.purchaseIntent + breakdown.budget;
+  const signalScore = breakdown.nycOffice + breakdown.premiumOffice + breakdown.teamSize + breakdown.purchaseIntent + breakdown.budget;
+  // A large company or budget alone cannot qualify an end-to-end project.
+  const score = isPromisingProject(research) ? signalScore : Math.min(signalScore, 74);
   return { score, label: score >= 75 ? 'Strong fit' : score >= 45 ? 'Possible fit' : 'Low fit', breakdown };
+}
+
+function isPromisingProject(research: ResearchResult | undefined): boolean {
+  return research?.match === 'matched'
+    && research.nycOffice === 'confirmed'
+    && research.premiumOffice !== 'unknown'
+    && research.projectScope === 'full_project'
+    && research.purchaseIntent === 'explicit';
+}
+
+// Drafts are for the sales team to review in Slack, never sent to the prospect.
+export function recommendLead(research: ResearchResult, budget?: ContactSubmission['budget']) {
+  const questions: string[] = [];
+  if (!budget || budget === 'Not sure yet') questions.push('What budget range are you considering?');
+  if (!research.timing) questions.push('What is your target installation date or project timeline?');
+  if (!research.projectScope || research.projectScope === 'unknown') {
+    questions.push('Are you looking for a full framing and display project, including design, fabrication, and installation?');
+  }
+  const promising = isPromisingProject(research)
+    && (!budget || ['Not sure yet', '$30,000–$50,000', 'Over $50,000'].includes(budget));
+  const nextStep = [
+    promising ? 'Offer a design consultation; review the draft before sending.' : 'Clarify project fit before proposing a consultation.',
+    ...questions,
+  ].join(' ');
+  const draftReply = promising ? [
+    'Thank you for sharing your project. We are an end-to-end framing and display studio, supporting design, fabrication, and installation for premium NYC spaces.',
+    'We would be happy to explore your goals in a design consultation. Could you share any plans, artwork details, or reference images?',
+    ...questions,
+  ].join(' ') : undefined;
+  return { nextStep, draftReply };
 }

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BUDGETS, TEAM_SIZES } from '../lib/contact.ts';
-import { researchResultSchema, scoreLead } from '../lib/lead-research.ts';
+import { researchResultSchema, scoreLead, recommendLead } from '../lib/lead-research.ts';
 
 const research = {
   companyDescription: 'A design firm with a high-end Manhattan office.',
   match: 'matched', nycOffice: 'confirmed', premiumOffice: 'strong',
-  purchaseIntent: 'explicit', confidence: 'high',
-  rationale: 'An NYC office and a concrete office-furniture request.',
+  purchaseIntent: 'explicit', projectScope: 'full_project', timing: 'Installation in March', confidence: 'high',
+  rationale: 'An NYC office and a full framing and display commission.',
   sources: [{ title: 'Company office', url: 'https://example.com/offices/nyc' }],
 };
 const parsed = (overrides = {}) => researchResultSchema.parse({ ...research, ...overrides });
@@ -53,12 +53,12 @@ test('distinguishes possible and low fits without NYC or premium signals', () =>
   assert.equal(scoreLead(parsed({ nycOffice: 'outside_nyc', premiumOffice: 'unknown', purchaseIntent: 'none' }), '1–10', targetBudget).label, 'Low fit');
 });
 
-test('keeps label thresholds at 45 and 75', () => {
+test('caps no-intent leads below Strong fit while preserving the low-fit threshold', () => {
   for (const [nycOffice, teamSize, score, label] of [
     ['outside_nyc', '1–10', 44, 'Low fit'],
     ['outside_nyc', '11–50', 45, 'Possible fit'],
     ['confirmed', '1–10', 74, 'Possible fit'],
-    ['confirmed', '11–50', 75, 'Strong fit'],
+    ['confirmed', '11–50', 74, 'Possible fit'],
   ]) {
     const result = scoreLead(parsed({ nycOffice, premiumOffice: 'some', purchaseIntent: 'none' }), teamSize, 'Over $50,000');
     assert.equal(result.score, score);
@@ -75,7 +75,7 @@ test('unknown office earns zero location points instead of blocking the score', 
 
 test('always produces a number even with uncertain or unavailable research', () => {
   for (const overrides of [{ match: 'ambiguous' }, { match: 'unknown' }, { confidence: 'low' }, { sources: [] }]) {
-    assert.equal(scoreLead(parsed(overrides), '1,000+', targetBudget).score, 100);
+    assert.equal(scoreLead(parsed(overrides), '1,000+', targetBudget).score, ['ambiguous', 'unknown'].includes(overrides.match) ? 74 : 100);
   }
   assert.deepEqual(scoreLead(undefined, '11–50', targetBudget), {
     score: 42, label: 'Low fit',
@@ -107,4 +107,55 @@ test('source links must be valid HTTPS URLs without credentials', () => {
   for (const url of ['not a URL', 'http://example.com', 'https://user:password@example.com']) {
     assert.equal(researchResultSchema.safeParse({ ...research, sources: [{ title: 'Source', url }] }).success, false);
   }
+});
+
+test('only evidenced full projects qualify as Strong fit, not prestige or budget alone', () => {
+  for (const overrides of [
+    { projectScope: 'single_item' }, { projectScope: 'unknown' }, { projectScope: undefined },
+    { purchaseIntent: 'exploratory' }, { purchaseIntent: 'none' },
+    { premiumOffice: 'unknown' }, { nycOffice: 'unknown' }, { match: 'ambiguous' }, { match: 'unknown' },
+  ]) {
+    const fit = scoreLead(parsed(overrides), '1,000+', targetBudget);
+    assert.notEqual(fit.label, 'Strong fit');
+    assert.ok(fit.score <= 74);
+    assert.equal(recommendLead(parsed(overrides), targetBudget).draftReply, undefined);
+  }
+  assert.equal(scoreLead(parsed(), '1–10', targetBudget).label, 'Strong fit');
+});
+
+test('promising project gets an end-to-end consultation draft with no guessed budget or timing', () => {
+  for (const budget of [undefined, 'Not sure yet', targetBudget, 'Over $50,000']) {
+    for (const timing of [undefined, null, 'Installation in March']) {
+      const result = recommendLead(parsed({ timing }), budget);
+      assert.match(result.draftReply, /end-to-end framing and display studio/);
+      assert.match(result.draftReply, /design, fabrication, and installation/);
+      assert.match(result.draftReply, /design consultation/);
+      assert.equal(result.draftReply.includes('What budget range'), !budget || budget === 'Not sure yet');
+      assert.equal(result.nextStep.includes('What budget range'), !budget || budget === 'Not sure yet');
+      assert.equal(result.draftReply.includes('target installation date'), !timing);
+      assert.equal(result.nextStep.includes('target installation date'), !timing);
+      assert.doesNotMatch(result.draftReply, /\$30|\$50|March|booked|confirmed/);
+    }
+  }
+});
+
+test('small jobs and below-target budgets do not receive a priority consultation draft', () => {
+  for (const budget of ['Under $10,000', '$10,000–$29,999']) {
+    assert.equal(recommendLead(parsed(), budget).draftReply, undefined);
+  }
+  const result = recommendLead(parsed({ projectScope: 'single_item', timing: null }), 'Not sure yet');
+  assert.equal(result.draftReply, undefined);
+  assert.match(result.nextStep, /budget range/);
+  assert.match(result.nextStep, /project timeline/);
+});
+
+test('legacy research preserves known facts but asks about unknown scope, timing and budget', () => {
+  const { projectScope, timing, ...legacy } = research;
+  const result = recommendLead(researchResultSchema.parse(legacy));
+  assert.match(result.nextStep, /full framing and display project/);
+  assert.match(result.nextStep, /budget range/);
+  assert.match(result.nextStep, /project timeline/);
+  assert.equal(result.draftReply, undefined);
+  assert.equal(researchResultSchema.safeParse({ ...research, projectScope: 'furniture' }).success, false);
+  assert.equal(researchResultSchema.safeParse({ ...research, timing: 'x'.repeat(181) }).success, false);
 });
