@@ -27,7 +27,7 @@ const input = { ...lead, email: 'jordan@OriginalStudio.com' };
 const research = {
   companyDescription: 'A design studio with a Manhattan headquarters.',
   match: 'matched', nycOffice: 'confirmed', premiumOffice: 'strong',
-  purchaseIntent: 'explicit', confidence: 'high', rationale: 'The office page supports the fit.',
+  purchaseIntent: 'explicit', projectScope: 'full_project', timing: null, confidence: 'high', rationale: 'The office page supports the fit.',
   sources: [{ title: 'Office', url: 'https://example.com/office' }],
 };
 const envelope = {

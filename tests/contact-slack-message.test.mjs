@@ -66,7 +66,7 @@ test('complete enrichment preserves the stored identity and uses updatedAt with 
     title: { text: 'Inbound Lead' }, display_type: 'Lead', display_id: 'LEAD-12345678',
     product_name: 'nyc-framing', metadata_last_modified: updatedIdentity.updatedAt,
   });
-  assert.equal(field(result, 'icp_fit').value, '92/100 · Strong fit');
+  assert.equal(field(result, 'icp_fit').value, '74/100 · Possible fit');
   assert.equal(field(result, 'company_overview').value, complete.research.companyDescription);
   assert.equal(field(result, 'company_overview').long, true);
   assert.equal(field(result, 'fit_reason').value, complete.research.rationale);
@@ -78,13 +78,13 @@ test('complete enrichment preserves the stored identity and uses updatedAt with 
       key: `research_source_${index}`, label: title, type: 'slack#/types/link', value: url,
     })));
   assert.deepEqual(item.entity_payload.display_order, [
-    'full_name', 'company', 'budget', 'icp_fit', 'company_overview', 'fit_reason', 'confidence',
+    'full_name', 'company', 'budget', 'icp_fit', 'company_overview', 'fit_reason', 'confidence', 'project_scope', 'timing', 'next_step',
     'team_size', 'status', 'description', 'source', 'research_source_0', 'research_source_1',
   ]);
   assert.equal(JSON.stringify(result).includes(submission.email), false);
-  // Expected totals are independent of scoreLead, including the submitted team size.
-  for (const [teamSize, score] of [['1–10', 91], ['11–50', 92], ['51–200', 93], ['201–1,000', 95], ['1,000+', 95]]) {
-    assert.equal(field(buildContactSlackMessage({ ...submission, teamSize }, identity, complete), 'icp_fit').value, `${score}/100 · Strong fit`);
+  // Company size cannot promote legacy research with unknown project scope.
+  for (const teamSize of TEAM_SIZES) {
+    assert.equal(field(buildContactSlackMessage({ ...submission, teamSize }, identity, complete), 'icp_fit').value, '74/100 · Possible fit');
   }
 });
 
@@ -156,7 +156,7 @@ test('preserves maximum-length submissions and all accepted team sizes', () => {
 test('renders every accepted budget unchanged and scores it in the Work Object', () => {
   for (const [budget, score, label] of [
     ['Under $10,000', 52, 'Possible fit'], ['$10,000–$29,999', 62, 'Possible fit'],
-    ['$30,000–$50,000', 92, 'Strong fit'], ['Over $50,000', 87, 'Strong fit'],
+    ['$30,000–$50,000', 74, 'Possible fit'], ['Over $50,000', 74, 'Possible fit'],
     ['Not sure yet', 52, 'Possible fit'],
   ]) {
     assert.ok(BUDGETS.includes(budget));
@@ -205,4 +205,28 @@ test('trims outer whitespace but preserves message paragraphs and Unicode', () =
   const result = payload({ ...submission, name: ' Jane Doe ', company: ' Acme ', message: '  Hello 𐐀\n\nSecond paragraph.  ' });
   assert.equal(field(result, 'full_name').value, 'Jane Doe');
   assert.equal(field(result, 'description').value, 'Hello 𐐀\n\nSecond paragraph.');
+});
+
+test('Slack contains review-only consultation draft and clarification questions for a promising project', () => {
+  const research = researchResultSchema.parse({
+    ...complete.research, purchaseIntent: 'explicit', projectScope: 'full_project', timing: null,
+  });
+  const result = buildContactSlackMessage({ ...submission, budget: 'Not sure yet' }, identity, { ...complete, research });
+  assert.equal(field(result, 'icp_fit').value, '57/100 · Possible fit');
+  assert.equal(field(result, 'project_scope').value, 'full_project');
+  assert.equal(field(result, 'timing').value, 'Not provided');
+  assert.match(field(result, 'next_step').value, /budget range/);
+  const draft = field(result, 'draft_reply');
+  assert.equal(draft.label, 'Draft reply (review before sending)');
+  assert.equal(draft.long, true);
+  assert.match(draft.value, /end-to-end framing and display studio/);
+  assert.match(draft.value, /design consultation/);
+  assert.match(draft.value, /budget range/);
+  assert.match(draft.value, /project timeline/);
+  assert.ok(entity(result).entity_payload.display_order.includes('draft_reply'));
+  assert.equal(draft.type, 'string');
+  const known = buildContactSlackMessage(submission, identity, { ...complete, research: { ...research, timing: 'March' } });
+  assert.equal(field(known, 'icp_fit').value, '97/100 · Strong fit');
+  assert.equal(field(known, 'timing').value, 'March');
+  assert.doesNotMatch(field(known, 'draft_reply').value, /budget range|project timeline/);
 });

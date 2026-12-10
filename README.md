@@ -53,6 +53,21 @@ in the workspace the event came from; unknown app/workspace pairs get 403. Inval
 logged and ignored, and the primary app keeps working. The contact form and
 `pnpm demo` still post through the primary app.
 
+## Inbound lead qualification
+
+The research agent collects evidence for premium NYC spaces and distinguishes
+full framing/display commissions from single-item work. The numeric heuristic
+still favors the submitted $30–50k budget; “Strong fit” additionally requires a
+matched company, confirmed NYC space, premium-space evidence, explicit intent,
+and full-project scope. Until those are supported, the score is capped at 74.
+A large company or budget alone is not enough.
+
+Slack shows submitted timing, a suggested next step, and—for promising full
+projects—a review-only design consultation reply positioning the studio as an
+end-to-end design, fabrication, and installation partner. Unknown budget or
+timing prompts a question, not an estimate. Drafts are never sent to prospects.
+Older research without scope/timing stays readable and asks for clarification.
+
 ## Conversation editor
 
 Open `/cms` to create and edit scripted Slack conversations. Set

@@ -1,6 +1,6 @@
 import type { ContactSubmission } from '../../../lib/contact';
 import type { LeadEnrichment } from '../../../lib/lead-enrichment';
-import { scoreLead } from '../../../lib/lead-research';
+import { recommendLead, scoreLead } from '../../../lib/lead-research';
 import demoConfig from '../../../demo.config.json' with { type: 'json' };
 
 export type LeadIdentity = {
@@ -18,12 +18,17 @@ export function buildContactSlackMessage(
 ) {
   const research = enrichment?.status === 'complete' ? enrichment.research : undefined;
   const fit = scoreLead(research, input.teamSize, input.budget);
+  const recommendation = research ? recommendLead(research, input.budget) : undefined;
   const researchFields = [
     { key: 'icp_fit', label: 'ICP fit', type: 'string', value: `${fit.score}/100 · ${fit.label}` },
     ...(research ? [
       { key: 'company_overview', label: 'Company overview', type: 'string', value: research.companyDescription, long: true },
       { key: 'fit_reason', label: 'Why it fits', type: 'string', value: research.rationale, long: true },
       { key: 'confidence', label: 'Research confidence', type: 'string', value: research.confidence },
+      { key: 'project_scope', label: 'Project scope', type: 'string', value: research.projectScope ?? 'unknown' },
+      { key: 'timing', label: 'Timing (submitted)', type: 'string', value: research.timing ?? 'Not provided' },
+      { key: 'next_step', label: 'Suggested next step', type: 'string', value: recommendation!.nextStep, long: true },
+      ...(recommendation?.draftReply ? [{ key: 'draft_reply', label: 'Draft reply (review before sending)', type: 'string', value: recommendation.draftReply, long: true }] : []),
       ...research.sources.map((source, index) => ({ key: `research_source_${index}`, label: source.title, type: 'slack#/types/link', value: source.url })),
     ] : [
       { key: 'confidence', label: 'Research confidence', type: 'string', value: enrichment ? 'Unavailable' : 'Pending' },
